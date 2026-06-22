@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InvestSim Pro — AI Portfolio Simulator</title>
+    <!-- Bootstrap 5 CSS + Icons + Chart.js -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js">
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">
+    </script>
+    <style>
+        /* ----- Reset & Variables ----- */
+        * {
+            margin: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --bg-primary: #070b24;
+            --bg-secondary: #0f163f;
+            --bg-card: rgba(15, 22, 63, 0.65);
+            --bg-card-hover: rgba(20, 30, 80, 0.8);
+            --accent-blue: #4facfe;
+            --accent-purple: #7c6df0;
+            --accent-green: #2ecc71;
+            --accent-red: #e74c6f;
+            --accent-gold: #f7c948;
+            --accent-orange: #f39c12;
+            --text-primary: #f0f2fa;
+            --text-secondary: #a0a7c9;
+            --text-muted: #6a7199;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --glow-blue: 0 0 40px rgba(79, 172, 254, 0.12);
+            --glow-gold: 0 0 40px rgba(247, 201, 72, 0.10);
+            --radius: 20px;
+            --transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            min-height: 100vh;
+            color: var(--text-primary);
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(ellipse at 15% 30%, rgba(79, 172, 254, 0.07) 0%, transparent 50%),
+                radial-gradient(ellipse at 85% 70%, rgba(124, 109, 240, 0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 100%, rgba(46, 204, 113, 0.04) 0%, transparent 40%);
+        }
+
+        /* ===== PARTICLE / STAR FIELD ===== */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.5;
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent-blue);
+            border-radius: 10px;
+            background: linear-gradient(var(--accent-blue), var(--accent-purple));
+        }
+
+        /* ===== NAVBAR ===== */
+        .navbar {
+            background: rgba(7, 11, 36, 0.85);
+            backdrop-filter: blur(24px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.6rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 1050;
+        }
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-gold), var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .nav-link {
+            color: var(--text-secondary) !important;
+            font-weight: 500;
+            transition: color var(--transition);
+            padding: 0.4rem 1rem !important;
+            border-radius: 10px;
+        }
+        .nav-link:hover {
+            color: var(--text-primary) !important;
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .btn-export {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            padding: 0.4rem 1.2rem;
+            border-radius: 12px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            transition: all var(--transition);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .btn-export:hover {
+            background: rgba(79, 172, 254, 0.12);
+            color: var(--text-primary);
+            border-color: var(--accent-blue);
+            transform: translateY(-2px);
+            box-shadow: var(--glow-blue);
+        }
+
+        /* ===== HERO ===== */
+        .hero {
+            padding: 2rem 0 1rem;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+        .hero h1 {
+            font-size: 3.2rem;
+            font-weight: 900;
+            letter-spacing: -1.5px;
+            line-height: 1.05;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #4facfe 0%, #7c6df0 35%, #f093fb 65%, #f7c948 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            background-size: 300% 300%;
+            animation: gradientFlow 5s ease-in-out infinite;
+        }
+        @keyframes gradientFlow {
+            0%,
+            100% {
+                background-position: 0% 50%;
+            }
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+        .hero p {
+            font-size: 1.05rem;
+            color: var(--text-secondary);
+            max-width: 580px;
+            margin: 0.5rem auto 0;
+            line-height: 1.6;
+        }
+        .hero .sub-badge {
+            display: inline-block;
+            background: rgba(79, 172, 254, 0.10);
+            border: 1px solid rgba(79, 172, 254, 0.15);
+            padding: 0.25rem 1rem;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            color: var(--accent-blue);
+            margin-bottom: 0.8rem;
+            letter-spacing: 0.3px;
+        }
+
+        /* ===== NEWS TICKER ===== */
+        .news-ticker {
+            background: var(--bg-card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 0.6rem 1.2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 1;
+            transition: border-color var(--transition);
+        }
+        .news-ticker:hover {
+            border-color: rgba(79, 172, 254, 0.2);
+        }
+        .news-ticker .label {
+            font-weight: 700;
+            font-size: 0.8rem;
+            color: var(--accent-gold);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .news-ticker .label .pulse-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            animation: pulseDot 1.8s ease-in-out infinite;
+        }
+        @keyframes pulseDot {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.2;
+                transform: scale(0.5);
+            }
+        }
+        .news-ticker .items {
+            display: flex;
+            gap: 1.2rem;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+        .news-ticker .items .news-item {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            padding: 0.1rem 0;
+            animation: newsFadeIn 0.4s ease forwards;
+            max-width: 100%;
+            flex-wrap: wrap;
+        }
+        @keyframes newsFadeIn {
+            0% {
+                opacity: 0.4;
+                transform: translateY(-2px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .news-ticker .items .news-item .news-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: color var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+        }
+        .news-ticker .items .news-item .news-link:hover {
+            color: var(--text-primary);
+            text-decoration: underline;
+        }
+        .news-ticker .items .news-item .news-link i {
+            font-size: 0.55rem;
+            opacity: 0.5;
+            transition: opacity var(--transition);
+        }
+        .news-ticker .items .news-item .news-link:hover i {
+            opacity: 1;
+        }
+        .news-ticker .items .news-item .sentiment-badge {
+            font-size: 0.55rem;
+            font-weight: 700;
+            padding: 0.1rem 0.5rem;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            flex-shrink: 0;
+        }
+        .sentiment-badge.bullish {
+            background: rgba(46, 204, 113, 0.15);
+            color: var(--accent-green);
+        }
+        .sentiment-badge.bearish {
+            background: rgba(231, 76, 111, 0.15);
+            color: var(--accent-red);
+        }
+        .sentiment-badge.neutral {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-muted);
+        }
+        .news-ticker .refresh-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.2rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: all var(--transition);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .news-ticker .refresh-btn:hover {
+            border-color: var(--accent-blue);
+            color: var(--text-primary);
+            background: rgba(79, 172, 254, 0.06);
+        }
+        .news-ticker .auto-refresh-indicator {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        /* ===== GLASS CARDS ===== */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: all var(--transition);
+            position: relative;
+            overflow: hidden;
+            height: 100%;
+            z-index: 1;
+        }
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: var(--radius);
+            padding: 1px;
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.10), rgba(124, 109, 240, 0.05), transparent 60%);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity var(--transition);
+        }
+        .glass-card:hover::before {
+            opacity: 1;
+        }
+        .glass-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--glow-blue);
+            border-color: rgba(79, 172, 254, 0.15);
+            background: var(--bg-card-hover);
+        }
+        .glass-card .card-glow {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 40%, rgba(79, 172, 254, 0.04), transparent 60%);
+            pointer-events: none;
+        }
+
+        /* ===== METRICS ===== */
+        .metric-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #d0d5f0);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+        .metric-value.gold {
+            background: linear-gradient(135deg, #f7c948, #f39c12);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .metric-value.green {
+            background: linear-gradient(135deg, #2ecc71, #1abc9c);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .metric-value.red {
+            background: linear-gradient(135deg, #e74c6f, #c0392b);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .metric-value.orange {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .metric-value.purple {
+            background: linear-gradient(135deg, #7c6df0, #6c5ce7);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+        }
+        .metric-label {
+            font-size: 0.65rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.2rem;
+        }
+        .metric-label .help-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            font-size: 0.55rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all var(--transition);
+            border: 1px solid var(--border-color);
+        }
+        .metric-label .help-icon:hover {
+            background: var(--accent-blue);
+            color: #fff;
+            border-color: var(--accent-blue);
+            transform: scale(1.1);
+        }
+
+        .metric-box {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 14px;
+            padding: 0.6rem 0.4rem;
+            transition: background var(--transition);
+            border: 1px solid transparent;
+        }
+        .metric-box:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: var(--border-color);
+        }
+
+        /* ===== FORM CONTROLS ===== */
+        .custom-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+            outline: none;
+            transition: opacity 0.2s;
+        }
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(79, 172, 254, 0.25);
+            transition: all var(--transition);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+        }
+        .custom-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 35px rgba(79, 172, 254, 0.4);
+        }
+        .custom-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            cursor: pointer;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .custom-select {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.6rem 2.2rem 0.6rem 1rem;
+            border-radius: 12px;
+            width: 100%;
+            cursor: pointer;
+            transition: all var(--transition);
+            -webkit-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%23a0a7c9' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.8rem center;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .custom-select:hover {
+            border-color: rgba(79, 172, 254, 0.3);
+        }
+        .custom-select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.10);
+        }
+        .custom-select option {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+
+        .stock-search-input {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.6rem 1rem;
+            border-radius: 12px;
+            width: 100%;
+            transition: all var(--transition);
+            font-size: 0.9rem;
+        }
+        .stock-search-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.08);
+        }
+        .stock-search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* ===== BUTTONS ===== */
+        .btn-predict {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 14px;
+            font-weight: 700;
+            font-size: 1rem;
+            color: #fff;
+            transition: all var(--transition);
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            box-shadow: 0 4px 25px rgba(79, 172, 254, 0.20);
+        }
+        .btn-predict::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent 60%);
+            opacity: 0;
+            transition: opacity var(--transition);
+        }
+        .btn-predict:hover::after {
+            opacity: 1;
+        }
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 40px rgba(79, 172, 254, 0.30);
+        }
+        .btn-predict:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .btn-predict .spinner-btn {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 0.5rem;
+            vertical-align: middle;
+        }
+
+        .btn-outline-glass {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.4rem 1rem;
+            border-radius: 10px;
+            transition: all var(--transition);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .btn-outline-glass:hover {
+            border-color: var(--accent-blue);
+            color: var(--text-primary);
+            background: rgba(79, 172, 254, 0.06);
+        }
+        .btn-outline-danger-glass {
+            background: transparent;
+            border: 1px solid rgba(231, 76, 111, 0.3);
+            color: var(--accent-red);
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            transition: all var(--transition);
+            cursor: pointer;
+            font-size: 0.7rem;
+        }
+        .btn-outline-danger-glass:hover {
+            background: rgba(231, 76, 111, 0.12);
+            border-color: var(--accent-red);
+        }
+
+        /* ===== PORTFOLIO PILLS ===== */
+        .portfolio-pill {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+            border-radius: 30px;
+            padding: 0.3rem 0.6rem 0.3rem 1rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0.2rem;
+            transition: all var(--transition);
+            position: relative;
+        }
+        .portfolio-pill:hover {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: rgba(79, 172, 254, 0.2);
+        }
+        .portfolio-pill .sym {
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+        .portfolio-pill .weight-input {
+            width: 52px;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            text-align: right;
+            font-weight: 600;
+            font-size: 0.85rem;
+            padding: 0.1rem 0;
+        }
+        .portfolio-pill .weight-input:focus {
+            outline: none;
+            border-bottom: 1.5px solid var(--accent-blue);
+        }
+        .portfolio-pill .weight-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+        }
+        .portfolio-pill .weight-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+            border-radius: 0 0 30px 30px;
+            transition: width 0.3s;
+            opacity: 0.5;
+        }
+
+        /* ===== SEARCH RESULTS ===== */
+        .stock-result-item {
+            padding: 0.5rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background 0.15s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-secondary);
+        }
+        .stock-result-item:last-child {
+            border-bottom: none;
+        }
+        .stock-result-item:hover {
+            background: rgba(79, 172, 254, 0.12);
+        }
+        .stock-result-item .symbol {
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .stock-result-item .name {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+        .stock-result-item .tag {
+            font-size: 0.55rem;
+            padding: 0.1rem 0.5rem;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+        }
+        .stock-result-item .region-tag {
+            font-size: 0.5rem;
+            padding: 0.05rem 0.4rem;
+            border-radius: 8px;
+            background: rgba(79, 172, 254, 0.08);
+            color: var(--accent-blue);
+            margin-left: 0.3rem;
+        }
+
+        /* ===== RECOMMENDATION BADGE ===== */
+        .recommendation-badge {
+            padding: 0.35rem 1.2rem;
+            border-radius: 30px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: inline-block;
+            transition: all var(--transition);
+        }
+        .rec-strong {
+            background: rgba(46, 204, 113, 0.12);
+            color: var(--accent-green);
+            border: 1px solid rgba(46, 204, 113, 0.2);
+        }
+        .rec-caution {
+            background: rgba(231, 76, 111, 0.12);
+            color: var(--accent-red);
+            border: 1px solid rgba(231, 76, 111, 0.2);
+        }
+        .rec-neutral {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .rec-gold {
+            background: rgba(247, 201, 72, 0.10);
+            color: var(--accent-gold);
+            border: 1px solid rgba(247, 201, 72, 0.15);
+        }
+
+        /* ===== INDICATOR TAGS ===== */
+        .indicator-tag {
+            font-size: 0.65rem;
+            padding: 0.15rem 0.6rem;
+            border-radius: 6px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+        .tag-neutral {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+        }
+        .tag-positive {
+            background: rgba(46, 204, 113, 0.10);
+            color: var(--accent-green);
+        }
+        .tag-negative {
+            background: rgba(231, 76, 111, 0.10);
+            color: var(--accent-red);
+        }
+
+        /* ===== FEATURE ICONS ===== */
+        .feature-icon-clickable {
+            font-size: 2rem;
+            color: var(--accent-blue);
+            margin-bottom: 0.3rem;
+            cursor: pointer;
+            transition: all var(--transition);
+            display: inline-block;
+            position: relative;
+        }
+        .feature-icon-clickable:hover {
+            transform: scale(1.18) translateY(-3px);
+            color: var(--accent-gold);
+            text-shadow: 0 0 40px rgba(247, 201, 72, 0.2);
+        }
+        .feature-icon-clickable:active {
+            transform: scale(0.92);
+        }
+        .feature-icon-clickable .click-hint {
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.45rem;
+            color: var(--text-muted);
+            opacity: 0;
+            transition: opacity var(--transition);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+        .feature-icon-clickable:hover .click-hint {
+            opacity: 0.7;
+        }
+        .feature-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        /* ===== MODAL ===== */
+        .modal-content {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            backdrop-filter: blur(24px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        }
+        .modal-header {
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.2rem 1.5rem;
+        }
+        .modal-header .btn-close {
+            filter: invert(1) brightness(2);
+            opacity: 0.4;
+            transition: opacity var(--transition);
+        }
+        .modal-header .btn-close:hover {
+            opacity: 0.8;
+        }
+        .modal-body {
+            padding: 1.5rem;
+        }
+        .modal-footer {
+            border-top: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+        }
+        .modal-title {
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .modal-title i {
+            font-size: 1.6rem;
+            color: var(--accent-gold);
+        }
+        .modal-body .feature-detail-icon {
+            font-size: 3rem;
+            color: var(--accent-blue);
+            margin-bottom: 0.8rem;
+        }
+        .modal-body .feature-detail-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        .modal-body .feature-detail-desc {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            font-size: 0.95rem;
+        }
+        .modal-body .feature-detail-list {
+            margin-top: 0.8rem;
+            padding-left: 1.2rem;
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+        .modal-body .feature-detail-list li {
+            margin-bottom: 0.2rem;
+        }
+        .modal-body .feature-detail-list li::marker {
+            color: var(--accent-blue);
+        }
+
+        /* ===== TOOLTIP ===== */
+        .tooltip-inner {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 0.8rem;
+            font-size: 0.75rem;
+            max-width: 280px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+        }
+        .bs-tooltip-auto[data-popper-placement^=top] .tooltip-arrow::before,
+        .bs-tooltip-top .tooltip-arrow::before {
+            border-top-color: var(--bg-secondary);
+        }
+
+        /* ===== CHARTS ===== */
+        .chart-wrapper {
+            position: relative;
+            height: 260px;
+            width: 100%;
+        }
+        .chart-wrapper-sm {
+            position: relative;
+            height: 180px;
+            width: 100%;
+        }
+
+        /* ===== SPINNER ===== */
+        .spinner-main {
+            width: 44px;
+            height: 44px;
+            border: 3px solid rgba(255, 255, 255, 0.06);
+            border-top: 3px solid var(--accent-blue);
+            border-right: 3px solid var(--accent-purple);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        .progress-custom {
+            height: 3px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+            max-width: 280px;
+            margin: 0.8rem auto 0;
+        }
+        .progress-custom .progress-bar-custom {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple), var(--accent-gold));
+            width: 0%;
+            transition: width 0.15s linear;
+            border-radius: 4px;
+        }
+
+        /* ===== WEIGHT TOTAL BAR ===== */
+        .weight-total-track {
+            height: 3px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+            overflow: hidden;
+            flex: 1;
+            margin: 0 0.5rem;
+            max-width: 120px;
+        }
+        .weight-total-track .weight-total-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s, background 0.3s;
+            width: 0%;
+        }
+        .weight-total-fill.exact {
+            background: linear-gradient(90deg, var(--accent-green), #1abc9c);
+        }
+        .weight-total-fill.over {
+            background: linear-gradient(90deg, var(--accent-red), #e74c6f);
+        }
+        .weight-total-fill.under {
+            background: linear-gradient(90deg, var(--accent-orange), #f39c12);
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width:768px) {
+            .hero h1 {
+                font-size: 2rem;
+            }
+            .hero p {
+                font-size: 0.9rem;
+            }
+            .metric-value {
+                font-size: 1.4rem;
+            }
+            .glass-card {
+                padding: 1rem;
+            }
+            .chart-wrapper {
+                height: 180px;
+            }
+            .chart-wrapper-sm {
+                height: 140px;
+            }
+            .feature-icon-clickable {
+                font-size: 1.5rem;
+            }
+            .modal-title {
+                font-size: 1rem;
+            }
+            .news-ticker .items .news-item {
+                font-size: 0.7rem;
+                white-space: normal;
+            }
+            .news-ticker {
+                padding: 0.5rem 0.8rem;
+                gap: 0.6rem;
+            }
+            .navbar-brand {
+                font-size: 1.2rem;
+            }
+            .btn-export span {
+                display: none;
+            }
+            .portfolio-pill {
+                padding: 0.2rem 0.4rem 0.2rem 0.7rem;
+                font-size: 0.8rem;
+            }
+            .portfolio-pill .weight-input {
+                width: 40px;
+                font-size: 0.75rem;
+            }
+            .metric-box {
+                padding: 0.4rem 0.2rem;
+            }
+            .hero .sub-badge {
+                font-size: 0.65rem;
+                padding: 0.15rem 0.8rem;
+            }
+            #top-news-items .news-item .sentiment-badge {
+                font-size: 0.5rem;
+                padding: 0.05rem 0.4rem;
+            }
+            .weight-total-track {
+                max-width: 80px;
+            }
+            .news-ticker .items .news-item .news-link {
+                white-space: normal;
+            }
+        }
+
+        @media (max-width:576px) {
+            .hero h1 {
+                font-size: 1.6rem;
+            }
+            .container {
+                padding-left: 0.8rem;
+                padding-right: 0.8rem;
+            }
+            .glass-card {
+                padding: 0.8rem;
+                border-radius: 14px;
+            }
+            .metric-value {
+                font-size: 1.2rem;
+            }
+            .btn-predict {
+                font-size: 0.9rem;
+                padding: 0.6rem 1.2rem;
+            }
+            .news-ticker .label {
+                font-size: 0.7rem;
+            }
+        }
+
+        /* ===== ASSET COUNT BADGE ===== */
+        .asset-count-badge {
+            font-size: 0.6rem;
+            background: rgba(79, 172, 254, 0.1);
+            color: var(--accent-blue);
+            padding: 0.1rem 0.6rem;
+            border-radius: 12px;
+            border: 1px solid rgba(79, 172, 254, 0.15);
+        }
+
+        /* ===== PRINT ===== */
+        @media print {
+            body {
+                background: #fff !important;
+                color: #111 !important;
+            }
+            .glass-card {
+                border: 1px solid #ddd !important;
+                background: #fff !important;
+                color: #111 !important;
+                backdrop-filter: none !important;
+                box-shadow: none !important;
+            }
+            .navbar,
+            .btn-predict,
+            .custom-slider,
+            .custom-select,
+            .btn-export,
+            .btn-outline-glass,
+            .btn-outline-danger-glass,
+            .stock-result-item,
+            .help-icon,
+            .feature-icon-clickable,
+            .news-ticker,
+            #particle-canvas {
+                display: none !important;
+            }
+            .metric-value {
+                -webkit-text-fill-color: initial !important;
+                color: #111 !important;
+            }
+            .modal {
+                display: none !important;
+            }
+            .recommendation-badge {
+                border: 1px solid #ccc !important;
+                background: #f5f5f5 !important;
+                color: #111 !important;
+            }
+            .metric-box {
+                border: 1px solid #eee !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== PARTICLE CANVAS ===== -->
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- ===== NAVBAR ===== -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center w-100 flex-wrap">
+                <a class="navbar-brand" href="#">✦ <span style="color:white;">Invest</span>Sim</a>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a href="#features" class="nav-link">Features</a>
+                    <a href="#about" class="nav-link">About</a>
+                    <span class="btn-export" onclick="exportReport()">
+                        <i class="fas fa-file-image"></i><span>Export Report</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ===== HERO ===== -->
+    <section class="hero">
+        <div class="container">
+            <div class="sub-badge"><i class="fas fa-robot me-1"></i> AI-Powered · Monte Carlo · 5,000 Sims</div>
+            <h1><span class="gradient-text">Portfolio Simulator</span><br />Intelligent Forecasting</h1>
+            <p>Build a multi-asset portfolio from <strong>200+ global assets</strong> and simulate its future performance using Monte Carlo methods &amp; real‑time market sentiment.</p>
+        </div>
+    </section>
+
+    <!-- ===== TOP NEWS BLOCK ===== -->
+    <section class="py-1">
+        <div class="container">
+            <div class="news-ticker" id="top-news-block">
+                <div class="label">
+                    <span class="pulse-dot"></span>
+                    <span>📰 LIVE</span>
+                </div>
+                <div class="items" id="top-news-items">
+                    <!-- populated by JavaScript -->
+                </div>
+                <span class="auto-refresh-indicator" id="auto-refresh-indicator">🔄 60s</span>
+                <button class="refresh-btn" onclick="refreshNews()">
+                    <i class="fas fa-sync"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <section class="py-2">
+        <div class="container" id="report-content">
+
+            <!-- ===== PORTFOLIO BUILDER ===== -->
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="glass-card">
+                        <div class="card-glow"></div>
+                        <h5 class="mb-3" style="font-size:1.05rem;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                            <i class="fas fa-briefcase" style="color:var(--accent-gold);"></i>Portfolio Builder
+                            <span class="badge bg-primary ms-1" style="font-size:0.55rem;border-radius:30px;padding:0.15rem 0.7rem;">200+ Assets</span>
+                            <span class="asset-count-badge">🌍 Global</span>
+                            <span class="help-icon ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Search and add assets from a wide range of stocks, ETFs, crypto, indices, commodities, and forex. Adjust each weight to match your strategy.">?</span>
+                        </h5>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label class="metric-label">Search Asset <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Type a symbol or name. Select from the dropdown to add.">?</span></label>
+                                <div class="position-relative">
+                                    <input type="text" id="stock-search" class="stock-search-input" placeholder="e.g. AAPL, TSLA, Gold, EUR/USD..." autocomplete="off" />
+                                    <div id="search-results" class="position-absolute w-100" style="max-height:260px;overflow-y:auto;background:var(--bg-secondary);border-radius:14px;border:1px solid var(--border-color);z-index:100;display:none;margin-top:4px;box-shadow:0 8px 30px rgba(0,0,0,0.4);"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="metric-label">Asset Class <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Filter by category.">?</span></label>
+                                <select id="asset-class-filter" class="custom-select">
+                                    <option value="all">All</option>
+                                    <option value="Stocks">Stocks</option>
+                                    <option value="ETF">ETFs</option>
+                                    <option value="Index">Indices</option>
+                                    <option value="Commodity">Commodities</option>
+                                    <option value="Forex">Forex</option>
+                                    <option value="Crypto">Crypto</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="metric-label">Region <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Filter by geographic region.">?</span></label>
+                                <select id="region-filter" class="custom-select">
+                                    <option value="all">All Regions</option>
+                                    <option value="US">US</option>
+                                    <option value="UK">UK</option>
+                                    <option value="Europe">Europe</option>
+                                    <option value="Asia">Asia</option>
+                                    <option value="Global">Global</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn-outline-glass w-100" onclick="clearPortfolio()"><i class="fas fa-trash"></i> Clear</button>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div id="portfolio-container" class="d-flex flex-wrap align-items-center gap-1">
+                                <span class="text-secondary" style="font-size:0.85rem;">Add assets to build your portfolio...</span>
+                            </div>
+                            <div class="mt-2 d-flex align-items-center flex-wrap gap-2">
+                                <span class="text-secondary" style="font-size:0.75rem;">Total Weight:</span>
+                                <span id="total-weight-display" class="fw-bold" style="font-size:0.9rem;min-width:48px;">0%</span>
+                                <div class="weight-total-track">
+                                    <div class="weight-total-fill under" id="weight-track-fill" style="width:0%;"></div>
+                                </div>
+                                <span class="text-secondary" style="font-size:0.75rem;">Assets:</span>
+                                <span id="asset-count-display" class="fw-bold" style="font-size:0.9rem;">0</span>
+                                <span class="help-icon ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Sum of all weights must equal 100%. Adjust individual weights to balance.">?</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== SIMULATION CONTROLS & RESULTS ===== -->
+            <div class="row g-4 mb-4">
+                <!-- Left: Controls -->
+                <div class="col-lg-4">
+                    <div class="glass-card">
+                        <div class="card-glow"></div>
+                        <h5 class="mb-3" style="font-size:1rem;"><i class="fas fa-sliders-h me-2" style="color:var(--accent-blue);"></i>Simulation Settings</h5>
+                        <div class="mb-3">
+                            <label class="metric-label">Investment Amount <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Total capital you plan to invest.">?</span></label>
+                            <div class="d-flex justify-content-between text-secondary" style="font-size:0.75rem;">
+                                <span>€25K</span>
+                                <span class="fw-bold text-primary" id="amount-display">€250,000</span>
+                                <span>€1M</span>
+                            </div>
+                            <input type="range" id="investment-amount" class="custom-slider" min="25000" max="1000000" value="250000" step="10000" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="metric-label">Time Horizon <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Period over which performance is simulated.">?</span></label>
+                            <select id="time-horizon" class="custom-select">
+                                <option value="6">6 Months</option>
+                                <option value="12" selected>12 Months</option>
+                                <option value="24">24 Months</option>
+                                <option value="36">36 Months</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="metric-label">Risk-Free Rate <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Theoretical zero-risk return, used for Sharpe ratio.">?</span></label>
+                            <select id="risk-free-rate" class="custom-select">
+                                <option value="0.01">1%</option>
+                                <option value="0.02">2%</option>
+                                <option value="0.035" selected>3.5%</option>
+                                <option value="0.05">5%</option>
+                            </select>
+                        </div>
+                        <button id="simulate-btn" class="btn-predict"><i class="fas fa-rocket me-2"></i>Run Simulation</button>
+                    </div>
+                </div>
+
+                <!-- Right: Results -->
+                <div class="col-lg-8">
+                    <div class="glass-card h-100">
+                        <div class="card-glow"></div>
+                        <h5 class="mb-3" style="font-size:1rem;"><i class="fas fa-chart-pie me-2" style="color:var(--accent-green);"></i>Portfolio Metrics <span class="badge bg-success ms-1" style="font-size:0.5rem;border-radius:30px;padding:0.1rem 0.5rem;">LIVE</span></h5>
+                        <div id="loading-container" style="display:none;" class="text-center py-3">
+                            <div class="spinner-main mb-2"></div>
+                            <p class="text-secondary" style="font-size:0.85rem;">Running 5,000 Monte Carlo simulations with sentiment analysis...</p>
+                            <div class="progress-custom"><div class="progress-bar-custom" id="progress-bar"></div></div>
+                        </div>
+                        <div id="results-container">
+                            <div class="row g-2 mb-2">
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">Expected Return <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Annualized average return.">?</span></div>
+                                        <div class="metric-value gold" id="roi-display">—</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">Volatility <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Annualized standard deviation.">?</span></div>
+                                        <div class="metric-value" id="risk-display">—</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">Sharpe Ratio <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Risk-adjusted return. Higher is better.">?</span></div>
+                                        <div class="metric-value orange" id="sharpe-display">—</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">VaR (95%) <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Max loss with 95% confidence.">?</span></div>
+                                        <div class="metric-value red" id="var-display">—</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">Expected Max Drawdown <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Average of each simulation's largest peak-to-trough decline.">?</span></div>
+                                        <div class="metric-value red" id="drawdown-display">—</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="metric-box text-center">
+                                        <div class="metric-label justify-content-center">Profit Probability <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="% of scenarios ending positive.">?</span></div>
+                                        <div class="metric-value green" id="prob-display">—</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="text-center mb-2">
+                                <div id="recommendation-display" class="recommendation-badge rec-neutral">Build a portfolio to get started</div>
+                            </div>
+                            <div class="mt-1" style="background:rgba(255,255,255,0.02);border-radius:12px;padding:0.5rem 0.8rem;border:1px solid var(--border-color);">
+                                <div class="small text-secondary fw-bold mb-1" style="font-size:0.7rem;letter-spacing:0.5px;">🧠 AI Insight</div>
+                                <div id="ai-insights" style="font-size:0.8rem;color:var(--text-secondary);line-height:1.5;">Add assets and run simulation for detailed analysis.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== CHARTS ===== -->
+            <div class="row g-4 mb-4">
+                <div class="col-lg-8">
+                    <div class="glass-card">
+                        <div class="card-glow"></div>
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
+                            <h5 class="mb-0" style="font-size:1rem;"><i class="fas fa-chart-line me-2" style="color:var(--accent-blue);"></i>Projected Portfolio Value <span class="text-secondary" style="font-size:0.6rem;font-weight:400;">(Median &amp; 80% CI)</span>
+                                <span class="help-icon ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Median path (solid) and 80% confidence interval (shaded).">?</span>
+                            </h5>
+                            <div><span class="indicator-tag tag-neutral me-1">Initial</span><span class="indicator-tag tag-positive">Growth</span></div>
+                        </div>
+                        <div class="chart-wrapper"><canvas id="cashflow-chart"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="glass-card">
+                        <div class="card-glow"></div>
+                        <h5 class="mb-2" style="font-size:1rem;"><i class="fas fa-chart-pie me-2" style="color:var(--accent-purple);"></i>Asset Allocation <span class="help-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Breakdown of your portfolio by symbol.">?</span></h5>
+                        <div class="chart-wrapper-sm"><canvas id="pie-chart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== FEATURES (CLICKABLE ICONS) ===== -->
+            <section id="features" class="mb-4">
+                <h5 class="text-center mb-3" style="font-size:1.05rem;"><i class="fas fa-star me-2" style="color:var(--accent-gold);"></i>Features <span style="font-size:0.65rem;color:var(--text-muted);font-weight:400;">(click an icon to learn more)</span></h5>
+                <div class="row g-3">
+                    <div class="col-md-3 col-6">
+                        <div class="glass-card text-center" style="padding:0.8rem;cursor:default;">
+                            <div class="feature-icon-clickable" onclick="openFeatureModal('multi-asset')" data-bs-toggle="tooltip" data-bs-placement="top" title="Click for details">
+                                <i class="fas fa-layer-group"></i>
+                                <span class="click-hint">click me</span>
+                            </div>
+                            <div class="feature-title">Multi-Asset</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="glass-card text-center" style="padding:0.8rem;cursor:default;">
+                            <div class="feature-icon-clickable" onclick="openFeatureModal('ai-predictions')" data-bs-toggle="tooltip" data-bs-placement="top" title="Click for details">
+                                <i class="fas fa-brain"></i>
+                                <span class="click-hint">click me</span>
+                            </div>
+                            <div class="feature-title">AI Predictions</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="glass-card text-center" style="padding:0.8rem;cursor:default;">
+                            <div class="feature-icon-clickable" onclick="openFeatureModal('var-drawdown')" data-bs-toggle="tooltip" data-bs-placement="top" title="Click for details">
+                                <i class="fas fa-chart-simple"></i>
+                                <span class="click-hint">click me</span>
+                            </div>
+                            <div class="feature-title">VaR &amp; Drawdown</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="glass-card text-center" style="padding:0.8rem;cursor:default;">
+                            <div class="feature-icon-clickable" onclick="openFeatureModal('report-export')" data-bs-toggle="tooltip" data-bs-placement="top" title="Click for details">
+                                <i class="fas fa-file-export"></i>
+                                <span class="click-hint">click me</span>
+                            </div>
+                            <div class="feature-title">Report Export</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== DISCLAIMER ===== -->
+            <div class="text-center mt-2 mb-3">
+                <div class="glass-card" style="background:rgba(231,76,111,0.04);border-color:rgba(231,76,111,0.10);padding:0.6rem;">
+                    <p class="text-secondary mb-0" style="font-size:0.7rem;">⚠️ <strong>Disclaimer:</strong> This is a simulated tool for educational purposes. Past performance does not guarantee future results. News sentiment is simulated for demonstration.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="py-3 mt-1" style="border-top:1px solid var(--border-color);">
+        <div class="container text-center">
+            <p class="text-secondary mb-0" style="font-size:0.7rem;">© 2026 InvestSim Pro · 100% Client-Side · v2.1</p>
+        </div>
+    </footer>
+
+    <!-- ============================================================ -->
+    <!-- FEATURE DETAIL MODAL                                          -->
+    <!-- ============================================================ -->
+    <div class="modal fade" id="featureModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="featureModalTitle">
+                        <i class="fas fa-star"></i>
+                        <span id="featureModalName">Feature</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="featureModalBody">
+                    <!-- Dynamically populated -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-glass" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- JAVASCRIPT                                                    -->
+    <!-- ============================================================ -->
+    <script>
+        // ---- PARTICLE SYSTEM ----
+        (function initParticles() {
+            const canvas = document.getElementById('particle-canvas');
+            const ctx = canvas.getContext('2d');
+            let w, h;
+            const particles = [];
+            const COUNT = 120;
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            class Particle {
+                constructor() { this.reset(); }
+                reset() {
+                    this.x = Math.random() * w;
+                    this.y = Math.random() * h;
+                    this.size = Math.random() * 1.8 + 0.5;
+                    this.speedX = (Math.random() - 0.5) * 0.2;
+                    this.speedY = (Math.random() - 0.5) * 0.2;
+                    this.opacity = Math.random() * 0.5 + 0.1;
+                }
+                update() {
+                    this.x += this.speedX;
+                    this.y += this.speedY;
+                    if (this.x < 0 || this.x > w) this.speedX *= -1;
+                    if (this.y < 0 || this.y > h) this.speedY *= -1;
+                }
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(160, 167, 201, ${this.opacity})`;
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < COUNT; i++) particles.push(new Particle());
+
+            function animate() {
+                ctx.clearRect(0, 0, w, h);
+                for (const p of particles) {
+                    p.update();
+                    p.draw();
+                }
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < 120) {
+                            ctx.beginPath();
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.strokeStyle = `rgba(160, 167, 201, ${0.06 * (1 - dist / 120)})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.stroke();
+                        }
+                    }
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        })();
+
+        // ---- FEATURE DATA ----
+        const FEATURES = {
+            'multi-asset': {
+                icon: 'fa-layer-group',
+                title: 'Multi-Asset Portfolio',
+                description: 'Build a diversified portfolio across multiple asset classes to optimize risk-adjusted returns.',
+                details: [
+                    'Access to 200+ assets including Stocks, ETFs, Crypto, Indices, Commodities & Forex',
+                    'Customize weights to match your investment strategy',
+                    'Diversification reduces overall portfolio volatility',
+                    'Real-time asset search and selection with filters',
+                    'Visual portfolio allocation pie chart'
+                ],
+                longDesc: 'The Multi-Asset feature allows you to construct a portfolio that spans traditional and alternative investments. By combining different asset classes—such as US tech stocks, European indices, commodities like gold, and currencies—you can achieve better diversification than a single-asset strategy. This helps reduce risk while maintaining growth potential, as different assets often respond differently to market conditions.'
+            },
+            'ai-predictions': {
+                icon: 'fa-brain',
+                title: 'AI-Powered Predictions',
+                description: 'Leverage Monte Carlo simulations to forecast portfolio performance with statistical confidence.',
+                details: [
+                    '5,000 Monte Carlo simulation runs',
+                    '80% confidence interval visualization',
+                    'Median projection path',
+                    'Annualized return and volatility forecasts',
+                    'Sharpe ratio risk-adjusted performance metric'
+                ],
+                longDesc: 'Our AI prediction engine uses Geometric Brownian Motion (GBM) to simulate thousands of possible future paths for your portfolio. This Monte Carlo approach accounts for market randomness and volatility, providing a statistical distribution of possible outcomes. The median path shows the most likely scenario, while the confidence bands (80% interval) give you a realistic range of potential results, helping you make more informed investment decisions.'
+            },
+            'var-drawdown': {
+                icon: 'fa-chart-simple',
+                title: 'VaR & Max Drawdown',
+                description: 'Understand downside risk with Value at Risk (VaR) and Maximum Drawdown metrics.',
+                details: [
+                    'Value at Risk (95% confidence) - maximum expected loss',
+                    'Maximum Drawdown - worst peak-to-trough decline',
+                    'Profit probability - chance of positive returns',
+                    'Risk scores for informed decision-making',
+                    'Volatility measurement for risk assessment'
+                ],
+                longDesc: 'Value at Risk (VaR) and Maximum Drawdown are essential risk metrics for any investor. VaR (95%) tells you the maximum loss you can expect with 95% confidence over your investment horizon. Maximum Drawdown measures the largest peak-to-trough decline your portfolio might experience, giving you insight into potential worst-case scenarios. These metrics help you understand if you are comfortable with the downside risk before committing capital.'
+            },
+            'report-export': {
+                icon: 'fa-file-export',
+                title: 'Report Export',
+                description: 'Generate professional, board-ready reports with a single click.',
+                details: [
+                    'High-resolution PNG export with html2canvas',
+                    'Includes all charts and metrics',
+                    'Portfolio allocation visualization',
+                    'Complete simulation results',
+                    'Print-friendly format for presentations'
+                ],
+                longDesc: 'The Export feature captures your entire dashboard as a high-quality image, including the portfolio builder, simulation results, charts, and metrics. This makes it easy to share your investment analysis with team members, stakeholders, or in presentations. The export uses html2canvas technology to render a pixel-perfect snapshot of your current view, preserving all visual elements and data.'
+            }
+        };
+
+        // ---- MODAL CONTROLLER ----
+        let featureModalInstance = null;
+
+        function openFeatureModal(key) {
+            const data = FEATURES[key];
+            if (!data) return;
+            document.getElementById('featureModalName').textContent = data.title;
+            document.querySelector('#featureModalTitle i').className = 'fas ' + data.icon;
+            const body = document.getElementById('featureModalBody');
+            body.innerHTML = `
+                <div class="text-center">
+                    <div class="feature-detail-icon"><i class="fas ${data.icon}"></i></div>
+                    <div class="feature-detail-title">${data.title}</div>
+                    <div class="feature-detail-desc">${data.longDesc}</div>
+                    <div class="feature-detail-desc mt-3" style="font-weight:600;color:var(--text-primary);">Key Benefits:</div>
+                    <ul class="feature-detail-list">
+                        ${data.details.map(d => `<li>${d}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+            if (!featureModalInstance) {
+                featureModalInstance = new bootstrap.Modal(document.getElementById('featureModal'), {
+                    backdrop: 'static',
+                    keyboard: true
+                });
+            }
+            featureModalInstance.show();
+        }
+
+        // ================================================================
+        // 1. MASSIVE ASSET DATABASE (200+ assets, Plus 500 / Yahoo style)
+        // ================================================================
+        const ASSET_DB = [
+            // ========== US STOCKS ==========
+            { symbol: 'AAPL', name: 'Apple Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 175, vol: 0.25 },
+            { symbol: 'MSFT', name: 'Microsoft Corp.', sector: 'Tech', region: 'US', class: 'Stocks', price: 330, vol: 0.22 },
+            { symbol: 'GOOGL', name: 'Alphabet Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 140, vol: 0.24 },
+            { symbol: 'AMZN', name: 'Amazon.com Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 145, vol: 0.28 },
+            { symbol: 'NVDA', name: 'NVIDIA Corp.', sector: 'Tech', region: 'US', class: 'Stocks', price: 450, vol: 0.35 },
+            { symbol: 'META', name: 'Meta Platforms Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 300, vol: 0.30 },
+            { symbol: 'TSLA', name: 'Tesla Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 240, vol: 0.45 },
+            { symbol: 'AMD', name: 'Advanced Micro Devices', sector: 'Tech', region: 'US', class: 'Stocks', price: 110, vol: 0.38 },
+            { symbol: 'INTC', name: 'Intel Corp.', sector: 'Tech', region: 'US', class: 'Stocks', price: 35, vol: 0.30 },
+            { symbol: 'NFLX', name: 'Netflix Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 420, vol: 0.32 },
+            { symbol: 'ADBE', name: 'Adobe Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 470, vol: 0.26 },
+            { symbol: 'CRM', name: 'Salesforce Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 210, vol: 0.28 },
+            { symbol: 'ORCL', name: 'Oracle Corp.', sector: 'Tech', region: 'US', class: 'Stocks', price: 110, vol: 0.22 },
+            { symbol: 'IBM', name: 'IBM', sector: 'Tech', region: 'US', class: 'Stocks', price: 140, vol: 0.18 },
+            { symbol: 'CSCO', name: 'Cisco Systems Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 50, vol: 0.20 },
+            { symbol: 'JPM', name: 'JPMorgan Chase & Co.', sector: 'Finance', region: 'US', class: 'Stocks', price: 140, vol: 0.20 },
+            { symbol: 'BAC', name: 'Bank of America Corp.', sector: 'Finance', region: 'US', class: 'Stocks', price: 30, vol: 0.22 },
+            { symbol: 'WFC', name: 'Wells Fargo & Co.', sector: 'Finance', region: 'US', class: 'Stocks', price: 45, vol: 0.24 },
+            { symbol: 'GS', name: 'Goldman Sachs Group Inc.', sector: 'Finance', region: 'US', class: 'Stocks', price: 340, vol: 0.23 },
+            { symbol: 'V', name: 'Visa Inc.', sector: 'Finance', region: 'US', class: 'Stocks', price: 230, vol: 0.18 },
+            { symbol: 'MA', name: 'Mastercard Inc.', sector: 'Finance', region: 'US', class: 'Stocks', price: 380, vol: 0.19 },
+            { symbol: 'PYPL', name: 'PayPal Holdings Inc.', sector: 'Finance', region: 'US', class: 'Stocks', price: 65, vol: 0.32 },
+            { symbol: 'JNJ', name: 'Johnson & Johnson', sector: 'Healthcare', region: 'US', class: 'Stocks', price: 160, vol: 0.15 },
+            { symbol: 'PFE', name: 'Pfizer Inc.', sector: 'Healthcare', region: 'US', class: 'Stocks', price: 35, vol: 0.18 },
+            { symbol: 'MRK', name: 'Merck & Co Inc.', sector: 'Healthcare', region: 'US', class: 'Stocks', price: 110, vol: 0.16 },
+            { symbol: 'ABBV', name: 'AbbVie Inc.', sector: 'Healthcare', region: 'US', class: 'Stocks', price: 140, vol: 0.17 },
+            { symbol: 'UNH', name: 'UnitedHealth Group Inc.', sector: 'Healthcare', region: 'US', class: 'Stocks', price: 480, vol: 0.16 },
+            { symbol: 'XOM', name: 'Exxon Mobil Corp.', sector: 'Energy', region: 'US', class: 'Stocks', price: 110, vol: 0.22 },
+            { symbol: 'CVX', name: 'Chevron Corp.', sector: 'Energy', region: 'US', class: 'Stocks', price: 160, vol: 0.21 },
+            { symbol: 'COP', name: 'ConocoPhillips', sector: 'Energy', region: 'US', class: 'Stocks', price: 110, vol: 0.24 },
+            { symbol: 'WMT', name: 'Walmart Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 160, vol: 0.16 },
+            { symbol: 'PG', name: 'Procter & Gamble Co.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 150, vol: 0.15 },
+            { symbol: 'KO', name: 'Coca-Cola Co.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 60, vol: 0.14 },
+            { symbol: 'PEP', name: 'PepsiCo Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 170, vol: 0.15 },
+            { symbol: 'MCD', name: "McDonald's Corp.", sector: 'Consumer', region: 'US', class: 'Stocks', price: 280, vol: 0.17 },
+            { symbol: 'SBUX', name: 'Starbucks Corp.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 95, vol: 0.22 },
+            { symbol: 'NKE', name: 'Nike Inc.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 120, vol: 0.24 },
+            { symbol: 'GE', name: 'General Electric Co.', sector: 'Industrial', region: 'US', class: 'Stocks', price: 110, vol: 0.20 },
+            { symbol: 'BA', name: 'Boeing Co.', sector: 'Industrial', region: 'US', class: 'Stocks', price: 220, vol: 0.30 },
+            { symbol: 'CAT', name: 'Caterpillar Inc.', sector: 'Industrial', region: 'US', class: 'Stocks', price: 260, vol: 0.22 },
+            { symbol: 'DIS', name: 'Walt Disney Co.', sector: 'Consumer', region: 'US', class: 'Stocks', price: 90, vol: 0.23 },
+            { symbol: 'UBER', name: 'Uber Technologies Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 70, vol: 0.33 },
+            { symbol: 'LYFT', name: 'Lyft Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 15, vol: 0.40 },
+            { symbol: 'SNOW', name: 'Snowflake Inc.', sector: 'Tech', region: 'US', class: 'Stocks', price: 160, vol: 0.36 },
+            { symbol: 'PLTR', name: 'Palantir Technologies', sector: 'Tech', region: 'US', class: 'Stocks', price: 25, vol: 0.42 },
+            { symbol: 'ARM', name: 'Arm Holdings', sector: 'Tech', region: 'US', class: 'Stocks', price: 120, vol: 0.34 },
+
+            // ========== UK STOCKS (FTSE 100) ==========
+            { symbol: 'HSBA', name: 'HSBC Holdings', sector: 'Finance', region: 'UK', class: 'Stocks', price: 620, vol: 0.18 },
+            { symbol: 'SHEL', name: 'Shell plc', sector: 'Energy', region: 'UK', class: 'Stocks', price: 2800, vol: 0.20 },
+            { symbol: 'BARC', name: 'Barclays plc', sector: 'Finance', region: 'UK', class: 'Stocks', price: 160, vol: 0.22 },
+            { symbol: 'LLOY', name: 'Lloyds Banking Group', sector: 'Finance', region: 'UK', class: 'Stocks', price: 45, vol: 0.24 },
+            { symbol: 'BP', name: 'BP plc', sector: 'Energy', region: 'UK', class: 'Stocks', price: 480, vol: 0.21 },
+            { symbol: 'GSK', name: 'GSK plc', sector: 'Healthcare', region: 'UK', class: 'Stocks', price: 1400, vol: 0.16 },
+            { symbol: 'AZN', name: 'AstraZeneca plc', sector: 'Healthcare', region: 'UK', class: 'Stocks', price: 10500, vol: 0.17 },
+            { symbol: 'DGE', name: 'Diageo plc', sector: 'Consumer', region: 'UK', class: 'Stocks', price: 3000, vol: 0.15 },
+            { symbol: 'ULVR', name: 'Unilever plc', sector: 'Consumer', region: 'UK', class: 'Stocks', price: 4200, vol: 0.14 },
+            { symbol: 'RIO', name: 'Rio Tinto plc', sector: 'Mining', region: 'UK', class: 'Stocks', price: 5000, vol: 0.22 },
+            { symbol: 'BHP', name: 'BHP Group', sector: 'Mining', region: 'UK', class: 'Stocks', price: 2200, vol: 0.23 },
+            { symbol: 'VOD', name: 'Vodafone Group', sector: 'Telecom', region: 'UK', class: 'Stocks', price: 70, vol: 0.19 },
+            { symbol: 'BT', name: 'BT Group', sector: 'Telecom', region: 'UK', class: 'Stocks', price: 120, vol: 0.18 },
+
+            // ========== EUROPEAN STOCKS ==========
+            { symbol: 'SAP', name: 'SAP SE', sector: 'Tech', region: 'Europe', class: 'Stocks', price: 120, vol: 0.20 },
+            { symbol: 'ASML', name: 'ASML Holding', sector: 'Tech', region: 'Europe', class: 'Stocks', price: 600, vol: 0.26 },
+            { symbol: 'NESN', name: 'Nestlé SA', sector: 'Consumer', region: 'Europe', class: 'Stocks', price: 110, vol: 0.14 },
+            { symbol: 'NOVN', name: 'Novartis AG', sector: 'Healthcare', region: 'Europe', class: 'Stocks', price: 85, vol: 0.15 },
+            { symbol: 'ROG', name: 'Roche Holding', sector: 'Healthcare', region: 'Europe', class: 'Stocks', price: 280, vol: 0.16 },
+            { symbol: 'TTE', name: 'TotalEnergies SE', sector: 'Energy', region: 'Europe', class: 'Stocks', price: 60, vol: 0.20 },
+            { symbol: 'SAN', name: 'Sanofi SA', sector: 'Healthcare', region: 'Europe', class: 'Stocks', price: 90, vol: 0.15 },
+            { symbol: 'AIR', name: 'Airbus SE', sector: 'Industrial', region: 'Europe', class: 'Stocks', price: 140, vol: 0.22 },
+            { symbol: 'SIE', name: 'Siemens AG', sector: 'Industrial', region: 'Europe', class: 'Stocks', price: 150, vol: 0.18 },
+            { symbol: 'ALV', name: 'Allianz SE', sector: 'Finance', region: 'Europe', class: 'Stocks', price: 250, vol: 0.17 },
+            { symbol: 'DB', name: 'Deutsche Bank AG', sector: 'Finance', region: 'Europe', class: 'Stocks', price: 12, vol: 0.28 },
+
+            // ========== ASIAN STOCKS ==========
+            { symbol: 'TM', name: 'Toyota Motor Corp', sector: 'Consumer', region: 'Asia', class: 'Stocks', price: 200, vol: 0.19 },
+            { symbol: 'SONY', name: 'Sony Group Corp', sector: 'Tech', region: 'Asia', class: 'Stocks', price: 90, vol: 0.22 },
+            { symbol: 'TCEHY', name: 'Tencent Holdings', sector: 'Tech', region: 'Asia', class: 'Stocks', price: 45, vol: 0.28 },
+            { symbol: 'BABA', name: 'Alibaba Group', sector: 'Consumer', region: 'Asia', class: 'Stocks', price: 80, vol: 0.30 },
+            { symbol: 'JD', name: 'JD.com Inc.', sector: 'Consumer', region: 'Asia', class: 'Stocks', price: 28, vol: 0.29 },
+            { symbol: 'HYMTF', name: 'Hyundai Motor', sector: 'Consumer', region: 'Asia', class: 'Stocks', price: 55, vol: 0.21 },
+            { symbol: 'SHOP', name: 'Shopify Inc.', sector: 'Tech', region: 'Asia', class: 'Stocks', price: 70, vol: 0.34 },
+            { symbol: 'SE', name: 'Sea Ltd', sector: 'Tech', region: 'Asia', class: 'Stocks', price: 40, vol: 0.36 },
+
+            // ========== ETFs ==========
+            { symbol: 'SPY', name: 'SPDR S&P 500 ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 450, vol: 0.16 },
+            { symbol: 'QQQ', name: 'Invesco QQQ Trust', sector: 'ETF', region: 'Global', class: 'ETF', price: 370, vol: 0.20 },
+            { symbol: 'IWM', name: 'iShares Russell 2000 ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 190, vol: 0.22 },
+            { symbol: 'VTI', name: 'Vanguard Total Stock Market ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 230, vol: 0.17 },
+            { symbol: 'VXUS', name: 'Vanguard Total International Stock ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 60, vol: 0.18 },
+            { symbol: 'BND', name: 'Vanguard Total Bond Market ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 72, vol: 0.08 },
+            { symbol: 'GLD', name: 'SPDR Gold Trust', sector: 'ETF', region: 'Global', class: 'ETF', price: 180, vol: 0.18 },
+            { symbol: 'SLV', name: 'iShares Silver Trust', sector: 'ETF', region: 'Global', class: 'ETF', price: 22, vol: 0.25 },
+            { symbol: 'XLF', name: 'Financial Select Sector SPDR', sector: 'ETF', region: 'Global', class: 'ETF', price: 35, vol: 0.18 },
+            { symbol: 'XLK', name: 'Technology Select Sector SPDR', sector: 'ETF', region: 'Global', class: 'ETF', price: 180, vol: 0.20 },
+            { symbol: 'XLV', name: 'Health Care Select Sector SPDR', sector: 'ETF', region: 'Global', class: 'ETF', price: 130, vol: 0.14 },
+            { symbol: 'XLE', name: 'Energy Select Sector SPDR', sector: 'ETF', region: 'Global', class: 'ETF', price: 80, vol: 0.22 },
+            { symbol: 'SMH', name: 'VanEck Semiconductor ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 200, vol: 0.28 },
+            { symbol: 'ARKK', name: 'ARK Innovation ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 45, vol: 0.40 },
+            { symbol: 'JETS', name: 'US Global Jets ETF', sector: 'ETF', region: 'Global', class: 'ETF', price: 20, vol: 0.30 },
+
+            // ========== INDICES ==========
+            { symbol: 'SPX', name: 'S&P 500 Index', sector: 'Index', region: 'Global', class: 'Index', price: 4800, vol: 0.15 },
+            { symbol: 'NDX', name: 'Nasdaq 100 Index', sector: 'Index', region: 'Global', class: 'Index', price: 16800, vol: 0.19 },
+            { symbol: 'DJI', name: 'Dow Jones Industrial Average', sector: 'Index', region: 'Global', class: 'Index', price: 38000, vol: 0.16 },
+            { symbol: 'FTSE', name: 'FTSE 100 Index', sector: 'Index', region: 'Global', class: 'Index', price: 7600, vol: 0.14 },
+            { symbol: 'DAX', name: 'DAX 40 Index', sector: 'Index', region: 'Global', class: 'Index', price: 15800, vol: 0.16 },
+            { symbol: 'CAC', name: 'CAC 40 Index', sector: 'Index', region: 'Global', class: 'Index', price: 7200, vol: 0.15 },
+            { symbol: 'N225', name: 'Nikkei 225 Index', sector: 'Index', region: 'Global', class: 'Index', price: 32000, vol: 0.18 },
+            { symbol: 'HSI', name: 'Hang Seng Index', sector: 'Index', region: 'Global', class: 'Index', price: 18000, vol: 0.22 },
+            { symbol: 'ASX', name: 'S&P/ASX 200 Index', sector: 'Index', region: 'Global', class: 'Index', price: 7200, vol: 0.16 },
+            { symbol: 'VIX', name: 'CBOE Volatility Index', sector: 'Index', region: 'Global', class: 'Index', price: 18, vol: 0.50 },
+
+            // ========== COMMODITIES ==========
+            { symbol: 'GC', name: 'Gold (XAU/USD)', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 1950, vol: 0.18 },
+            { symbol: 'SI', name: 'Silver (XAG/USD)', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 24, vol: 0.25 },
+            { symbol: 'CL', name: 'Crude Oil WTI', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 78, vol: 0.28 },
+            { symbol: 'NG', name: 'Natural Gas', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 3.2, vol: 0.35 },
+            { symbol: 'HG', name: 'Copper', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 3.8, vol: 0.22 },
+            { symbol: 'PL', name: 'Platinum', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 920, vol: 0.20 },
+            { symbol: 'PA', name: 'Palladium', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 1050, vol: 0.26 },
+            { symbol: 'ZW', name: 'Wheat (CBOT)', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 6.8, vol: 0.30 },
+            { symbol: 'ZC', name: 'Corn (CBOT)', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 5.2, vol: 0.28 },
+            { symbol: 'ZS', name: 'Soybeans (CBOT)', sector: 'Commodity', region: 'Global', class: 'Commodity', price: 13.5, vol: 0.26 },
+
+            // ========== FOREX (Major & Minor pairs) ==========
+            { symbol: 'EURUSD', name: 'EUR/USD', sector: 'Forex', region: 'Global', class: 'Forex', price: 1.08, vol: 0.12 },
+            { symbol: 'GBPUSD', name: 'GBP/USD', sector: 'Forex', region: 'Global', class: 'Forex', price: 1.27, vol: 0.13 },
+            { symbol: 'USDJPY', name: 'USD/JPY', sector: 'Forex', region: 'Global', class: 'Forex', price: 148, vol: 0.14 },
+            { symbol: 'AUDUSD', name: 'AUD/USD', sector: 'Forex', region: 'Global', class: 'Forex', price: 0.66, vol: 0.15 },
+            { symbol: 'USDCAD', name: 'USD/CAD', sector: 'Forex', region: 'Global', class: 'Forex', price: 1.35, vol: 0.13 },
+            { symbol: 'USDCHF', name: 'USD/CHF', sector: 'Forex', region: 'Global', class: 'Forex', price: 0.88, vol: 0.12 },
+            { symbol: 'NZDUSD', name: 'NZD/USD', sector: 'Forex', region: 'Global', class: 'Forex', price: 0.61, vol: 0.16 },
+            { symbol: 'EURGBP', name: 'EUR/GBP', sector: 'Forex', region: 'Global', class: 'Forex', price: 0.85, vol: 0.11 },
+            { symbol: 'EURJPY', name: 'EUR/JPY', sector: 'Forex', region: 'Global', class: 'Forex', price: 160, vol: 0.15 },
+            { symbol: 'GBPJPY', name: 'GBP/JPY', sector: 'Forex', region: 'Global', class: 'Forex', price: 188, vol: 0.16 },
+
+            // ========== CRYPTO ==========
+            { symbol: 'BTC-USD', name: 'Bitcoin USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 60000, vol: 0.55 },
+            { symbol: 'ETH-USD', name: 'Ethereum USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 3000, vol: 0.60 },
+            { symbol: 'SOL-USD', name: 'Solana USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 120, vol: 0.65 },
+            { symbol: 'XRP-USD', name: 'XRP USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 0.62, vol: 0.50 },
+            { symbol: 'ADA-USD', name: 'Cardano USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 0.45, vol: 0.52 },
+            { symbol: 'DOT-USD', name: 'Polkadot USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 7.5, vol: 0.58 },
+            { symbol: 'LINK-USD', name: 'Chainlink USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 14, vol: 0.55 },
+            { symbol: 'AVAX-USD', name: 'Avalanche USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 38, vol: 0.62 },
+            { symbol: 'MATIC-USD', name: 'Polygon USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 0.75, vol: 0.56 },
+            { symbol: 'UNI-USD', name: 'Uniswap USD', sector: 'Crypto', region: 'Global', class: 'Crypto', price: 8.2, vol: 0.54 },
+        ];
+
+        // ---- 2. STATE ----
+        const state = {
+            portfolio: [],
+            cashChart: null,
+            pieChart: null,
+            isRunning: false,
+            lastResult: null,
+            availableAssets: ASSET_DB,
+            news: [],
+            sentimentScore: 0,
+        };
+
+        // ---- 3. DOM REFS ----
+        const searchInput = document.getElementById('stock-search');
+        const searchResults = document.getElementById('search-results');
+        const portfolioContainer = document.getElementById('portfolio-container');
+        const totalWeightDisplay = document.getElementById('total-weight-display');
+        const weightTrackFill = document.getElementById('weight-track-fill');
+        const assetCountDisplay = document.getElementById('asset-count-display');
+        const amountSlider = document.getElementById('investment-amount');
+        const amountDisplay = document.getElementById('amount-display');
+        const simulateBtn = document.getElementById('simulate-btn');
+        const loadingContainer = document.getElementById('loading-container');
+        const resultsContainer = document.getElementById('results-container');
+        const progressBar = document.getElementById('progress-bar');
+        const topNewsItems = document.getElementById('top-news-items');
+        const refreshIndicator = document.getElementById('auto-refresh-indicator');
+
+        // ---- 4. HELPERS ----
+        const formatEuro = (v) => '€' + Math.round(v).toLocaleString('en-US');
+        const formatPercent = (v) => (v * 100).toFixed(1) + '%';
+        const formatCurrencyShort = (v) => {
+            if (v >= 1e6) return '€' + (v / 1e6).toFixed(1) + 'M';
+            if (v >= 1e3) return '€' + (v / 1e3).toFixed(1) + 'K';
+            return '€' + Math.round(v);
+        };
+
+        // ---- Box-Muller normal random generator ----
+        function randn_bm() {
+            let u = 0, v = 0;
+            while (u === 0) u = Math.random();
+            while (v === 0) v = Math.random();
+            return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        }
+
+        // ---- 5. NEWS GENERATOR with URLs ----
+        const NEWS_HEADLINES = [
+            { text: 'Fed signals rate cut amid cooling inflation', sentiment: 0.7, url: 'https://www.reuters.com/markets/us/fed-signals-rate-cuts-2024-08-23/' },
+            { text: 'Tech giants report strong earnings, AI investments surge', sentiment: 0.8, url: 'https://www.cnbc.com/2024/07/31/ai-tech-earnings.html' },
+            { text: 'Oil prices climb on supply concerns', sentiment: -0.3, url: 'https://www.bloomberg.com/news/articles/2024-08-25/oil-prices-climb-on-supply-concerns' },
+            { text: 'Global supply chain disruptions ease, boosting trade', sentiment: 0.5, url: 'https://www.ft.com/content/supply-chain-update' },
+            { text: 'Cryptocurrency markets rally on institutional adoption', sentiment: 0.9, url: 'https://www.coindesk.com/markets/2024/08/25/crypto-rally-institutional-adoption/' },
+            { text: 'Consumer spending slows, retail sales miss estimates', sentiment: -0.4, url: 'https://www.wsj.com/economy/retail-sales-miss-estimates' },
+            { text: 'Fed announces quantitative tightening adjustment', sentiment: -0.2, url: 'https://www.bloomberg.com/news/articles/2024-08-24/fed-quantitative-tightening' },
+            { text: 'AI chip shortage intensifies, production delays expected', sentiment: -0.6, url: 'https://www.reuters.com/technology/ai-chip-shortage-2024-08-23/' },
+            { text: 'ECB holds rates steady', sentiment: 0.1, url: 'https://www.ft.com/content/ecb-rate-decision-august-2024' },
+            { text: 'Jobless claims fall to multi-year low', sentiment: 0.6, url: 'https://www.cnbc.com/2024/08/22/jobless-claims-fall.html' },
+            { text: 'Major merger shakes up financial sector', sentiment: 0.3, url: 'https://www.wsj.com/finance/bank-merger-2024' },
+            { text: 'Real estate market shows signs of recovery', sentiment: 0.4, url: 'https://www.reuters.com/markets/real-estate-recovery-2024-08-21/' },
+            { text: 'Trade tensions escalate, tariffs imposed', sentiment: -0.7, url: 'https://www.bloomberg.com/news/articles/2024-08-20/trade-tensions-tariffs' },
+            { text: 'Green energy sector receives record funding', sentiment: 0.8, url: 'https://www.ft.com/content/green-energy-funding-record' },
+            { text: 'Pandemic resurgence fears hit travel stocks', sentiment: -0.5, url: 'https://www.cnbc.com/2024/08/19/travel-stocks-down-pandemic-fears.html' },
+        ];
+
+        function generateNews() {
+            const shuffled = [...NEWS_HEADLINES].sort(() => Math.random() - 0.5);
+            const selected = shuffled.slice(0, 5);
+            const avgSentiment = selected.reduce((sum, item) => sum + item.sentiment, 0) / selected.length;
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            state.news = selected.map(item => ({ ...item, time: timeStr }));
+            state.sentimentScore = avgSentiment;
+            renderTopNews();
+        }
+
+        function renderTopNews() {
+            topNewsItems.innerHTML = '';
+            state.news.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'news-item';
+                const sentClass = item.sentiment > 0.2 ? 'bullish' : item.sentiment < -0.2 ? 'bearish' : 'neutral';
+                const sentLabel = item.sentiment > 0.2 ? '▲ Bullish' : item.sentiment < -0.2 ? '▼ Bearish' : '→ Neutral';
+
+                const link = document.createElement('a');
+                link.href = item.url || '#';
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'news-link';
+                link.innerHTML = `${item.text} <i class="fas fa-external-link-alt"></i>`;
+
+                const badge = document.createElement('span');
+                badge.className = `sentiment-badge ${sentClass}`;
+                badge.textContent = sentLabel;
+
+                div.appendChild(link);
+                div.appendChild(badge);
+                topNewsItems.appendChild(div);
+            });
+        }
+
+        let refreshCountdown = 60;
+
+        function refreshNews() {
+            generateNews();
+            refreshCountdown = 60;
+            refreshIndicator.textContent = `🔄 60s`;
+        }
+
+        // ---- 6. PORTFOLIO MANAGEMENT ----
+        function renderPortfolio() {
+            portfolioContainer.innerHTML = '';
+            if (state.portfolio.length === 0) {
+                portfolioContainer.innerHTML = '<span class="text-secondary" style="font-size:0.85rem;">Add assets to build your portfolio...</span>';
+                updateTotals();
+                return;
+            }
+
+            state.portfolio.forEach((item, index) => {
+                const asset = ASSET_DB.find(a => a.symbol === item.symbol);
+                const pill = document.createElement('div');
+                pill.className = 'portfolio-pill';
+                const weightPct = item.weight;
+                pill.innerHTML = `
+                    <span class="sym">${item.symbol}</span>
+                    <span style="font-size:0.65rem;color:var(--text-secondary);max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${asset ? asset.name : ''}</span>
+                    <input type="number" class="weight-input" value="${weightPct}" min="0" max="100" step="0.5" data-index="${index}">
+                    <span style="font-size:0.65rem;color:var(--text-muted);">%</span>
+                    <button class="btn-outline-danger-glass" onclick="removeAsset(${index})"><i class="fas fa-times"></i></button>
+                    <div class="weight-bar" style="width:${weightPct}%;"></div>
+                `;
+                portfolioContainer.appendChild(pill);
+
+                const weightInput = pill.querySelector('.weight-input');
+                weightInput.addEventListener('input', (e) => {
+                    let val = parseFloat(e.target.value) || 0;
+                    val = Math.min(Math.max(val, 0), 100);
+                    state.portfolio[index].weight = val;
+                    pill.querySelector('.weight-bar').style.width = val + '%';
+                    updateTotals();
+                });
+            });
+            updateTotals();
+        }
+
+        function updateTotals() {
+            let totalWeight = state.portfolio.reduce((sum, p) => sum + p.weight, 0);
+            totalWeightDisplay.textContent = totalWeight.toFixed(1) + '%';
+            assetCountDisplay.textContent = state.portfolio.length;
+
+            const diff = Math.abs(totalWeight - 100);
+            let cls = 'under';
+            if (diff < 0.1) cls = 'exact';
+            else if (totalWeight > 100) cls = 'over';
+            weightTrackFill.className = 'weight-total-fill ' + cls;
+            weightTrackFill.style.width = Math.min(totalWeight, 100) + '%';
+
+            if (diff < 0.1) {
+                totalWeightDisplay.style.color = 'var(--accent-green)';
+            } else if (totalWeight > 100) {
+                totalWeightDisplay.style.color = 'var(--accent-red)';
+            } else {
+                totalWeightDisplay.style.color = 'var(--accent-orange)';
+            }
+        }
+
+        function getAssetData(symbol) {
+            const asset = ASSET_DB.find(a => a.symbol === symbol);
+            if (!asset) {
+                return { symbol, name: symbol, sector: 'Unknown', region: 'Global', class: 'Unknown', price: 100, vol: 0.25 };
+            }
+            return asset;
+        }
+
+        function addAsset(symbol) {
+            if (state.portfolio.find(p => p.symbol === symbol)) return;
+            const n = state.portfolio.length;
+            const currentTotal = state.portfolio.reduce((s, p) => s + p.weight, 0);
+
+            let defaultWeight;
+            if (n === 0) {
+                defaultWeight = 100;
+            } else {
+                if (currentTotal === 0) {
+                    defaultWeight = parseFloat((100 / (n + 1)).toFixed(1));
+                    state.portfolio.forEach(p => { p.weight = defaultWeight; });
+                } else {
+                    defaultWeight = parseFloat((currentTotal / (n + 1)).toFixed(1));
+                    const factor = (100 - defaultWeight) / currentTotal;
+                    state.portfolio.forEach(p => {
+                        p.weight = parseFloat((p.weight * factor).toFixed(1));
+                    });
+                }
+            }
+            state.portfolio.push({ symbol, weight: defaultWeight });
+            renderPortfolio();
+            searchResults.style.display = 'none';
+            searchInput.value = '';
+        }
+
+        function removeAsset(index) {
+            state.portfolio.splice(index, 1);
+            if (state.portfolio.length > 0) {
+                const total = state.portfolio.reduce((s, p) => s + p.weight, 0);
+                if (total > 0) {
+                    state.portfolio.forEach(p => {
+                        p.weight = parseFloat((p.weight / total * 100).toFixed(1));
+                    });
+                } else {
+                    const equalWeight = parseFloat((100 / state.portfolio.length).toFixed(1));
+                    state.portfolio.forEach(p => p.weight = equalWeight);
+                }
+            }
+            renderPortfolio();
+        }
+
+        function clearPortfolio() {
+            state.portfolio = [];
+            renderPortfolio();
+            searchResults.style.display = 'none';
+        }
+
+        function loadDefaultPortfolio() {
+            state.portfolio = [
+                { symbol: 'VTI', weight: 40 },
+                { symbol: 'VXUS', weight: 20 },
+                { symbol: 'GLD', weight: 10 },
+                { symbol: 'BTC-USD', weight: 5 },
+                { symbol: 'EURUSD', weight: 5 },
+                { symbol: 'AAPL', weight: 10 },
+                { symbol: 'NVDA', weight: 10 }
+            ];
+            renderPortfolio();
+        }
+
+        // ---- 7. SEARCH LOGIC with filters ----
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toUpperCase();
+            if (query.length < 1) { searchResults.style.display = 'none'; return; }
+            const classFilter = document.getElementById('asset-class-filter').value;
+            const regionFilter = document.getElementById('region-filter').value;
+
+            let results = ASSET_DB.filter(a =>
+                a.symbol.includes(query) ||
+                a.name.toUpperCase().includes(query) ||
+                a.sector.toUpperCase().includes(query)
+            );
+            if (classFilter !== 'all') results = results.filter(a => a.class === classFilter);
+            if (regionFilter !== 'all') results = results.filter(a => a.region === regionFilter);
+            results = results.slice(0, 12);
+
+            if (results.length === 0) {
+                searchResults.innerHTML = '<div class="p-2 text-secondary" style="font-size:0.85rem;">No results found.</div>';
+                searchResults.style.display = 'block';
+                return;
+            }
+
+            searchResults.innerHTML = results.map(a => `
+                <div class="stock-result-item" onclick="addAsset('${a.symbol}')">
+                    <div>
+                        <span class="symbol">${a.symbol}</span>
+                        <span class="name">${a.name}</span>
+                        <span class="region-tag">${a.region || 'Global'}</span>
+                    </div>
+                    <div><span class="tag">${a.class}</span></div>
+                </div>
+            `).join('');
+            searchResults.style.display = 'block';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#stock-search') && !e.target.closest('#search-results')) {
+                searchResults.style.display = 'none';
+            }
+        });
+
+        document.getElementById('region-filter').addEventListener('change', () => {
+            if (searchInput.value.length > 0) {
+                searchInput.dispatchEvent(new Event('input'));
+            }
+        });
+        document.getElementById('asset-class-filter').addEventListener('change', () => {
+            if (searchInput.value.length > 0) {
+                searchInput.dispatchEvent(new Event('input'));
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                searchResults.style.display = 'none';
+                searchInput.blur();
+            }
+            if (e.key === 'Enter' && searchInput === document.activeElement) {
+                const first = searchResults.querySelector('.stock-result-item');
+                if (first) first.click();
+            }
+        });
+
+        // ---- 8. SIMULATION ENGINE ----
+        function runSimulation() {
+            const amount = parseFloat(amountSlider.value);
+            const months = parseInt(document.getElementById('time-horizon').value);
+            const riskFree = parseFloat(document.getElementById('risk-free-rate').value);
+
+            const totalWeight = state.portfolio.reduce((s, p) => s + p.weight, 0);
+            if (state.portfolio.length === 0 || Math.abs(totalWeight - 100) > 0.1) {
+                alert('Please ensure your portfolio has assets and total weight equals 100%.');
+                return null;
+            }
+
+            const assets = state.portfolio.map(p => {
+                const asset = getAssetData(p.symbol);
+                return { ...asset, weight: p.weight / 100 };
+            });
+
+            let portReturn = 0;
+            let portVol = 0;
+            assets.forEach(a => {
+                const er = riskFree + (a.vol * 0.4);
+                portReturn += er * a.weight;
+                portVol += a.vol * a.weight;
+            });
+            portVol = portVol * 0.8;
+
+            const sentimentImpact = state.sentimentScore * 0.15;
+            portReturn = portReturn * (1 + sentimentImpact);
+
+            const nSims = 5000;
+            const steps = months;
+            const dt = 1 / 12;
+
+            let finalValues = [];
+            let maxDrawdowns = [];
+            let paths = [];
+
+            for (let sim = 0; sim < nSims; sim++) {
+                let price = amount;
+                let maxPrice = amount;
+                let minPrice = amount;
+                let path = [amount];
+
+                for (let t = 0; t < steps; t++) {
+                    const z = randn_bm();
+                    const drift = (portReturn - 0.5 * portVol * portVol) * dt;
+                    const diffusion = portVol * Math.sqrt(dt) * z;
+                    price *= Math.exp(drift + diffusion);
+                    if (price > maxPrice) maxPrice = price;
+                    if (price < minPrice) minPrice = price;
+                    path.push(price);
+                }
+
+                finalValues.push(price);
+                maxDrawdowns.push((maxPrice - minPrice) / maxPrice);
+                paths.push(path);
+            }
+
+            finalValues.sort((a, b) => a - b);
+            const mean = finalValues.reduce((a, b) => a + b, 0) / nSims;
+            const var95 = finalValues[Math.floor(nSims * 0.05)];
+            const profitProb = finalValues.filter(v => v > amount).length / nSims;
+            const avgDrawdown = maxDrawdowns.reduce((a, b) => a + b, 0) / nSims;
+
+            const expectedReturn = (mean / amount) - 1;
+            const annualizedReturn = Math.pow(1 + expectedReturn, 12 / months) - 1;
+            const volatility = portVol;
+            const sharpe = (annualizedReturn - riskFree) / volatility;
+
+            const medianPath = [];
+            const lowerBand = [];
+            const upperBand = [];
+            for (let t = 0; t <= steps; t++) {
+                let vals = [];
+                for (let sim = 0; sim < nSims; sim++) {
+                    if (paths[sim] && paths[sim][t] !== undefined) vals.push(paths[sim][t]);
+                }
+                vals.sort((a, b) => a - b);
+                medianPath.push(vals[Math.floor(nSims * 0.5)]);
+                lowerBand.push(vals[Math.floor(nSims * 0.1)]);
+                upperBand.push(vals[Math.floor(nSims * 0.9)]);
+            }
+
+            let rec, recClass;
+            if (sharpe > 0.8 && var95 > amount * 0.8) {
+                rec = 'Strong Risk-Return Profile';
+                recClass = 'rec-strong';
+            } else if (sharpe < 0.2 || var95 < amount * 0.6) {
+                rec = 'High Risk / Low Return';
+                recClass = 'rec-caution';
+            } else if (sharpe > 0.5) {
+                rec = 'Balanced Growth';
+                recClass = 'rec-gold';
+            } else {
+                rec = 'Neutral Allocation';
+                recClass = 'rec-neutral';
+            }
+
+            const sentimentNote = state.sentimentScore > 0.3 ? ' (bullish tailwind)' : state.sentimentScore < -0.3 ? ' (bearish headwind)' : ' (neutral)';
+
+            return {
+                expectedReturn: annualizedReturn,
+                volatility: volatility,
+                sharpe: sharpe,
+                var95: (amount - var95) / amount,
+                maxDrawdown: avgDrawdown,
+                profitProb: profitProb,
+                recommendation: rec + sentimentNote,
+                recClass: recClass,
+                medianPath: medianPath,
+                lowerBand: lowerBand,
+                upperBand: upperBand,
+                initialAmount: amount,
+                steps: steps,
+                assets: assets,
+                sentiment: state.sentimentScore
+            };
+        }
+
+        // ---- 9. DISPLAY RESULTS ----
+        function displayResults(result) {
+            document.getElementById('roi-display').textContent = formatPercent(result.expectedReturn);
+            document.getElementById('risk-display').textContent = formatPercent(result.volatility);
+            document.getElementById('sharpe-display').textContent = result.sharpe.toFixed(2);
+            document.getElementById('var-display').textContent = formatPercent(result.var95);
+            document.getElementById('drawdown-display').textContent = formatPercent(result.maxDrawdown);
+            document.getElementById('prob-display').textContent = formatPercent(result.profitProb);
+
+            const recEl = document.getElementById('recommendation-display');
+            recEl.textContent = result.recommendation;
+            recEl.className = 'recommendation-badge ' + result.recClass;
+
+            document.getElementById('ai-insights').textContent =
+                `Annualized Return: ${formatPercent(result.expectedReturn)} · Volatility: ${formatPercent(result.volatility)} · Sharpe: ${result.sharpe.toFixed(2)}. Sentiment: ${(result.sentiment * 100).toFixed(0)}% ${result.sentiment > 0.3 ? 'bullish' : result.sentiment < -0.3 ? 'bearish' : 'neutral'}. ${result.profitProb > 0.6 ? '✅ High probability of profit.' : '⚠️ Significant downside risk.'}`;
+
+            renderCashflowChart(result);
+            renderPieChart(result.assets);
+        }
+
+        // ---- 10. CHARTS ----
+        function renderCashflowChart(result) {
+            const ctx = document.getElementById('cashflow-chart').getContext('2d');
+            if (state.cashChart) state.cashChart.destroy();
+
+            const labels = Array.from({ length: result.steps + 1 }, (_, i) => 'M' + i);
+
+            const lowerBoundData = {
+                label: 'Lower 10%',
+                data: result.lowerBand,
+                borderColor: 'transparent',
+                pointRadius: 0,
+                fill: false,
+                tension: 0.3,
+                order: 0
+            };
+            const bandData = {
+                label: '80% Confidence Interval',
+                data: result.upperBand,
+                borderColor: 'transparent',
+                backgroundColor: 'rgba(79,172,254,0.12)',
+                pointRadius: 0,
+                fill: '-1',
+                tension: 0.3,
+                order: 1,
+                borderWidth: 0
+            };
+            const medianData = {
+                label: 'Median Projection',
+                data: result.medianPath,
+                borderColor: '#4facfe',
+                borderWidth: 2.5,
+                pointRadius: 0,
+                fill: false,
+                tension: 0.3,
+                order: 2
+            };
+
+            state.cashChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [lowerBoundData, bandData, medianData]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#a0a7c9', usePointStyle: true, padding: 8, font: { size: 10 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ctx.dataset.label + ': ' + formatCurrencyShort(ctx.raw)
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.03)' },
+                            ticks: { color: '#a0a7c9', callback: v => formatCurrencyShort(v) }
+                        },
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.03)' },
+                            ticks: { color: '#a0a7c9', maxTicksLimit: 10, maxRotation: 30 }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderPieChart(assets) {
+            const ctx = document.getElementById('pie-chart').getContext('2d');
+            if (state.pieChart) state.pieChart.destroy();
+
+            const labels = assets.map(a => a.symbol);
+            const data = assets.map(a => a.weight * 100);
+            const colors = ['#4facfe', '#7c6df0', '#2ecc71', '#f7c948', '#e74c6f', '#f39c12', '#1abc9c', '#f093fb', '#3498db', '#e67e22'];
+
+            state.pieChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, data.length),
+                        borderColor: 'rgba(7,11,36,0.8)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#a0a7c9', usePointStyle: true, padding: 8, font: { size: 9 } }
+                        }
+                    },
+                    cutout: '58%'
+                }
+            });
+        }
+
+        // ---- 11. EXPORT REPORT ----
+        function exportReport() {
+            if (typeof html2canvas === 'undefined') {
+                alert('Export library is still loading. Please try again in a moment.');
+                return;
+            }
+            const element = document.getElementById('report-content');
+            html2canvas(element, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#070b24',
+                logging: false,
+                width: element.scrollWidth,
+                height: element.scrollHeight,
+                windowWidth: element.scrollWidth,
+                windowHeight: element.scrollHeight
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'InvestSim_Portfolio_Report.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }).catch(err => {
+                console.warn('html2canvas failed, falling back to print.', err);
+                window.print();
+            });
+        }
+
+        // ---- 12. ASYNC SIMULATE HANDLER ----
+        async function handleSimulate() {
+            if (state.isRunning) return;
+            state.isRunning = true;
+            simulateBtn.disabled = true;
+            simulateBtn.innerHTML = '<span class="spinner-btn"></span> Running...';
+
+            const totalWeight = state.portfolio.reduce((s, p) => s + p.weight, 0);
+            if (state.portfolio.length === 0 || Math.abs(totalWeight - 100) > 0.1) {
+                alert('Portfolio must have assets and total weight 100%.');
+                state.isRunning = false;
+                simulateBtn.disabled = false;
+                simulateBtn.innerHTML = '<i class="fas fa-rocket me-2"></i>Run Simulation';
+                return;
+            }
+
+            loadingContainer.style.display = 'block';
+            resultsContainer.style.display = 'none';
+            progressBar.style.width = '0%';
+
+            for (let i = 0; i <= 100; i += 5) {
+                await new Promise(r => setTimeout(r, 10));
+                progressBar.style.width = i + '%';
+            }
+
+            const result = runSimulation();
+            if (result) {
+                displayResults(result);
+                resultsContainer.style.display = 'block';
+            } else {
+                resultsContainer.style.display = 'none';
+            }
+
+            loadingContainer.style.display = 'none';
+            state.isRunning = false;
+            simulateBtn.disabled = false;
+            simulateBtn.innerHTML = '<i class="fas fa-rocket me-2"></i>Run Simulation';
+        }
+
+        // ---- 13. INIT ----
+        document.addEventListener('DOMContentLoaded', () => {
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(el => new bootstrap.Tooltip(el, {
+                placement: 'top',
+                delay: { show: 150, hide: 80 },
+                trigger: 'hover click'
+            }));
+
+            amountSlider.addEventListener('input', () => {
+                amountDisplay.textContent = formatEuro(parseFloat(amountSlider.value));
+            });
+
+            simulateBtn.addEventListener('click', handleSimulate);
+            loadDefaultPortfolio();
+            generateNews();
+
+            setTimeout(handleSimulate, 500);
+
+            setInterval(() => {
+                refreshCountdown -= 1;
+                if (refreshCountdown <= 0) {
+                    refreshNews();
+                } else {
+                    refreshIndicator.textContent = `🔄 ${refreshCountdown}s`;
+                }
+            }, 1000);
+        });
+
+        // Expose globals
+        window.addAsset = addAsset;
+        window.removeAsset = removeAsset;
+        window.clearPortfolio = clearPortfolio;
+        window.loadDefaultPortfolio = loadDefaultPortfolio;
+        window.exportReport = exportReport;
+        window.handleSimulate = handleSimulate;
+        window.openFeatureModal = openFeatureModal;
+        window.refreshNews = refreshNews;
+
+        console.log('📊 InvestSim Pro v2.1 loaded. Asset DB size:', ASSET_DB.length);
+        console.log('🌍 Assets include: Stocks, ETFs, Indices, Commodities, Forex & Crypto');
+    </script>
+
+</body>
+</html>
